@@ -13,6 +13,10 @@ dev:
 build:
     pnpm tauri build
 
+# Build without bundling (faster for testing)
+build-no-bundle:
+    pnpm tauri build --no-bundle
+
 # Build only the frontend
 build-frontend:
     pnpm build
@@ -34,6 +38,42 @@ clean-dist:
 # Clean only Rust build artifacts
 clean-rust:
     rm -rf src-tauri/target
+
+# Update version in package.json, src-tauri/tauri.conf.json, and src-tauri/Cargo.toml.
+# Usage: just set-version 0.4.3
+set-version VERSION:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    VERSION="{{VERSION}}"
+    if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+].*)?$ ]]; then
+        echo "Error: '$VERSION' does not look like a semver version" >&2
+        exit 1
+    fi
+
+    # JSON files: replace the first "version": "..." line.
+    for f in package.json src-tauri/tauri.conf.json; do
+        awk -v ver="$VERSION" '
+            !done && /"version"[[:space:]]*:[[:space:]]*"/ {
+                sub(/"version"[[:space:]]*:[[:space:]]*"[^"]*"/, "\"version\": \"" ver "\"")
+                done = 1
+            }
+            { print }
+        ' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+    done
+
+    # Cargo.toml: only the first `version = "..."` (the [package] entry).
+    awk -v ver="$VERSION" '
+        !done && /^version[[:space:]]*=[[:space:]]*"/ {
+            sub(/^version[[:space:]]*=[[:space:]]*"[^"]*"/, "version = \"" ver "\"")
+            done = 1
+        }
+        { print }
+    ' src-tauri/Cargo.toml > src-tauri/Cargo.toml.tmp && mv src-tauri/Cargo.toml.tmp src-tauri/Cargo.toml
+
+    # Refresh Cargo.lock so the tugpgp entry stays in sync.
+    (cd src-tauri && cargo update -p tugpgp >/dev/null 2>&1) || true
+
+    echo "Version set to ${VERSION}"
 
 # Generate app icons from SVG source
 icons:
@@ -65,15 +105,14 @@ _deb-version:
 # Build RPM package using Docker
 # Usage: just build-rpm [base_image]
 # Examples:
-#   just build-rpm              # Uses fedora:43 (default)
-#   just build-rpm fedora:42
-#   just build-rpm fedora:41
+#   just build-rpm              # Uses fedora:45 (default)
+#   just build-rpm fedora:44
 # Note: Version 0.3.0-alpha.1 is converted to 0.3.0~alpha.1 for proper RPM sorting
-build-rpm base_image="fedora:43":
+build-rpm base_image="fedora:45":
     #!/usr/bin/env bash
     set -e
     BASE_IMAGE="{{base_image}}"
-    # Extract distro name for output directory (e.g., fedora-43)
+    # Extract distro name for output directory (e.g., fedora-45)
     DISTRO_NAME=$(echo "$BASE_IMAGE" | tr ':' '-')
     OUTPUT_DIR="dist/$DISTRO_NAME"
 
@@ -97,13 +136,66 @@ build-rpm base_image="fedora:43":
     docker rm "$CONTAINER_ID"
 
     # Rename RPM files to include distro tag
-    # e.g., tugpgp-0.3.1-1.x86_64.rpm -> tugpgp-0.3.1-1.fc43.x86_64.rpm
+    # e.g., tugpgp-0.4.2-1.x86_64.rpm -> tugpgp-0.4.2-1.fc45.x86_64.rpm
     # Extract distro short name: fedora -> fc, centos -> el, etc.
     distro=$(echo "$BASE_IMAGE" | cut -d: -f1)
     ver=$(echo "$BASE_IMAGE" | cut -d: -f2)
     case "$distro" in
         fedora) distro_tag="fc${ver}" ;;
-        centos|rocky|alma) distro_tag="el${ver}" ;;
+        centos|rocky|rockylinux|alma|almalinux) distro_tag="el${ver}" ;;
+        *) distro_tag="${distro}${ver}" ;;
+    esac
+    for f in "$OUTPUT_DIR"/*.rpm; do
+        [ -f "$f" ] || continue
+        basename=$(basename "$f")
+        newname=$(echo "$basename" | sed "s/\.\(x86_64\|aarch64\)\.rpm/.${distro_tag}.\1.rpm/")
+        if [ "$basename" != "$newname" ]; then
+            mv "$f" "$OUTPUT_DIR/$newname"
+        fi
+    done
+
+    echo ""
+    echo "RPM package(s) for $BASE_IMAGE available in $OUTPUT_DIR/"
+    ls -la "$OUTPUT_DIR/"*.rpm 2>/dev/null || echo "No RPM files found"
+
+# Build RPM package on AlmaLinux 10 (RHEL 10 family) using Docker.
+# A separate target because AlmaLinux needs CRB + EPEL repos enabled
+# before -devel and libappindicator packages resolve.
+# Usage: just build-almalinux [base_image]
+# Examples:
+#   just build-almalinux              # Uses almalinux:10 (default)
+#   just build-almalinux rockylinux:10
+build-almalinux base_image="almalinux:10":
+    #!/usr/bin/env bash
+    set -e
+    BASE_IMAGE="{{base_image}}"
+    DISTRO_NAME=$(echo "$BASE_IMAGE" | tr ':' '-')
+    OUTPUT_DIR="dist/$DISTRO_NAME"
+
+    SEMVER=$(grep '"version"' src-tauri/tauri.conf.json | head -1 | sed 's/.*: *"\([^"]*\)".*/\1/')
+    RPM_VERSION="${SEMVER//-/\~}"
+
+    echo "Building RPM for $BASE_IMAGE..."
+    echo "Semver: $SEMVER -> RPM version: $RPM_VERSION"
+    mkdir -p "$OUTPUT_DIR"
+
+    docker build \
+        --build-arg BASE_IMAGE="$BASE_IMAGE" \
+        --build-arg PKG_VERSION="$RPM_VERSION" \
+        -f Dockerfile.almalinux \
+        -t "tugpgp-rpm-$DISTRO_NAME" \
+        .
+
+    CONTAINER_ID=$(docker create "tugpgp-rpm-$DISTRO_NAME")
+    docker cp "$CONTAINER_ID:/app/src-tauri/target/release/bundle/rpm/." "$OUTPUT_DIR/"
+    docker rm "$CONTAINER_ID"
+
+    # Rename RPM files to include distro tag
+    distro=$(echo "$BASE_IMAGE" | cut -d: -f1)
+    ver=$(echo "$BASE_IMAGE" | cut -d: -f2)
+    case "$distro" in
+        fedora) distro_tag="fc${ver}" ;;
+        centos|rocky|rockylinux|alma|almalinux) distro_tag="el${ver}" ;;
         *) distro_tag="${distro}${ver}" ;;
     esac
     for f in "$OUTPUT_DIR"/*.rpm; do
@@ -123,15 +215,15 @@ build-rpm base_image="fedora:43":
 # Usage: just build-deb [base_image]
 # Examples:
 #   just build-deb                  # Uses debian:13 (default)
-#   just build-deb debian:12
-#   just build-deb ubuntu:24.04
-#   just build-deb ubuntu:22.04
+#   just build-deb debian:sid
+#   just build-deb ubuntu:25.10
+#   just build-deb ubuntu:26.04
 # Note: Version 0.3.0-alpha.1 is converted to 0.3.0~alpha.1 for proper Debian sorting
 build-deb base_image="debian:13":
     #!/usr/bin/env bash
     set -e
     BASE_IMAGE="{{base_image}}"
-    # Extract distro name for output directory (e.g., debian-13, ubuntu-24.04)
+    # Extract distro name for output directory (e.g., debian-13, ubuntu-26.04)
     DISTRO_NAME=$(echo "$BASE_IMAGE" | tr ':' '-')
     OUTPUT_DIR="dist/$DISTRO_NAME"
 
@@ -155,13 +247,13 @@ build-deb base_image="debian:13":
     docker rm "$CONTAINER_ID"
 
     # Rename DEB files to include distro name
-    # e.g., tugpgp_0.3.1_amd64.deb -> tugpgp_0.3.1_debian12_amd64.deb
-    distro_tag=$(echo "$DISTRO_NAME" | tr '-' '')
+    # e.g., tugpgp_0.4.2_amd64.deb -> tugpgp_0.4.2_debian13_amd64.deb
+    distro_tag=$(echo "$DISTRO_NAME" | tr -d '-')
     for f in "$OUTPUT_DIR"/*.deb; do
         [ -f "$f" ] || continue
         basename=$(basename "$f")
         # Insert distro tag before the arch suffix
-        # tugpgp_0.3.1_amd64.deb -> tugpgp_0.3.1_debian12_amd64.deb
+        # tugpgp_0.4.2_amd64.deb -> tugpgp_0.4.2_debian13_amd64.deb
         newname=$(echo "$basename" | sed "s/_\(amd64\|arm64\|armhf\)\.deb/_${distro_tag}_\1.deb/")
         if [ "$basename" != "$newname" ]; then
             mv "$f" "$OUTPUT_DIR/$newname"
@@ -172,27 +264,58 @@ build-deb base_image="debian:13":
     echo "DEB package(s) for $BASE_IMAGE available in $OUTPUT_DIR/"
     ls -la "$OUTPUT_DIR/"*.deb 2>/dev/null || echo "No DEB files found"
 
+# Build Arch Linux package using Docker
+build-arch:
+    #!/usr/bin/env bash
+    set -e
+    OUTPUT_DIR="dist/archlinux"
+
+    SEMVER=$(grep '"version"' src-tauri/tauri.conf.json | head -1 | sed 's/.*: *"\([^"]*\)".*/\1/')
+
+    echo "Building Arch Linux package..."
+    echo "Version: $SEMVER"
+    mkdir -p "$OUTPUT_DIR"
+
+    docker build \
+        --build-arg PKG_VERSION="$SEMVER" \
+        -f Dockerfile.arch \
+        -t "tugpgp-arch" \
+        .
+
+    CONTAINER_ID=$(docker create "tugpgp-arch")
+    docker cp "$CONTAINER_ID:/build/tugpgp-${SEMVER}-1-x86_64.pkg.tar.zst" "$OUTPUT_DIR/" 2>/dev/null || true
+    # Fallback: copy any pkg.tar.zst
+    docker cp "$CONTAINER_ID:/build/." "$OUTPUT_DIR/_tmp" 2>/dev/null || true
+    find "$OUTPUT_DIR/_tmp" -name '*.pkg.tar.zst' -exec cp {} "$OUTPUT_DIR/" \; 2>/dev/null || true
+    rm -rf "$OUTPUT_DIR/_tmp" 2>/dev/null || true
+    docker rm "$CONTAINER_ID"
+
+    echo ""
+    echo "Arch Linux package available in $OUTPUT_DIR/"
+    ls -la "$OUTPUT_DIR/"*.pkg.tar.zst 2>/dev/null || echo "No package files found"
+
 # Build AppImage
 build-appimage:
     pnpm tauri build --bundles appimage
 
 # Build all packages for multiple distributions
 build-all-rpm:
-    just build-rpm fedora:43
-    just build-rpm fedora:42
+    just build-rpm fedora:45
+    just build-rpm fedora:44
+    just build-almalinux almalinux:10
 
 build-all-deb:
     just build-deb debian:13
-    just build-deb debian:12
-    just build-deb ubuntu:24.04
-    just build-deb ubuntu:22.04
+    just build-deb debian:sid
+    just build-deb ubuntu:25.10
+    just build-deb ubuntu:26.04
 
 # Collect all built packages into dist/release/ for GitHub upload
 collect-release:
     #!/usr/bin/env bash
     set -e
     mkdir -p dist/release
-    find dist -maxdepth 2 -name '*.rpm' -o -name '*.deb' | while read f; do
+    find dist -maxdepth 2 -name '*.rpm' -o -name '*.deb' -o -name '*.pkg.tar.zst' | while read f; do
         cp "$f" dist/release/
     done
     echo "Release packages collected in dist/release/:"
@@ -202,7 +325,7 @@ collect-release:
 sign:
     #!/usr/bin/env bash
     set -e
-    for f in dist/release/*.rpm dist/release/*.deb; do
+    for f in dist/release/*.rpm dist/release/*.deb dist/release/*.pkg.tar.zst; do
         [ -f "$f" ] || continue
         echo "Signing $f ..."
         gpg --armor --detach-sign "$f"
@@ -302,16 +425,19 @@ build-dmg-signed:
 
 # List available build targets
 list-targets:
-    @echo "RPM targets (Fedora):"
-    @echo "  just build-rpm fedora:43  (default)"
-    @echo "  just build-rpm fedora:42"
-    @echo "  just build-rpm fedora:41"
+    @echo "RPM targets (Fedora / RHEL family):"
+    @echo "  just build-rpm fedora:45       (default)"
+    @echo "  just build-rpm fedora:44"
+    @echo "  just build-almalinux almalinux:10"
     @echo ""
     @echo "DEB targets (Debian/Ubuntu):"
-    @echo "  just build-deb debian:13  (default)"
-    @echo "  just build-deb debian:12"
-    @echo "  just build-deb ubuntu:24.04"
-    @echo "  just build-deb ubuntu:22.04"
+    @echo "  just build-deb debian:13       (default)"
+    @echo "  just build-deb debian:sid"
+    @echo "  just build-deb ubuntu:25.10"
+    @echo "  just build-deb ubuntu:26.04"
+    @echo ""
+    @echo "Arch Linux:"
+    @echo "  just build-arch"
     @echo ""
     @echo "macOS targets:"
     @echo "  just build-dmg           (unsigned)"

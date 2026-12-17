@@ -1,6 +1,6 @@
 # DEB build environment for Tauri app
-# Usage: docker build --build-arg BASE_IMAGE=debian:12 -f Dockerfile.deb -t tugpgp-deb .
-ARG BASE_IMAGE=debian:12
+# Usage: docker build --build-arg BASE_IMAGE=debian:13 -f Dockerfile.deb -t tugpgp-deb .
+ARG BASE_IMAGE=debian:13
 FROM ${BASE_IMAGE}
 
 # Package version (can be overridden for proper Debian versioning)
@@ -45,7 +45,7 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 ENV PATH="/root/.cargo/bin:${PATH}"
 
 # Install pnpm
-RUN npm install -g pnpm
+RUN npm install -g pnpm@10
 
 # Set CI environment for non-interactive builds
 ENV CI=true
