@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 use tauri::State;
-use chrono::{NaiveDate, TimeZone, Utc};
+use jiff::{civil::Date, tz::TimeZone, Timestamp};
 use wecanencrypt::{
     parse_key_bytes, KeyType,
     card::{
@@ -156,11 +156,15 @@ pub async fn update_key_expiry(
         .map_err(|e| format!("Failed to read key file: {}", e))?;
 
     // Parse the date string (expected format: YYYY-MM-DD) and convert to Unix timestamp
-    let naive_date = NaiveDate::parse_from_str(&new_date, "%Y-%m-%d")
+    let naive_date = new_date
+        .parse::<Date>()
         .map_err(|e| format!("Invalid date format: {}", e))?;
-    let datetime = Utc.from_utc_datetime(&naive_date.and_hms_opt(0, 0, 0).unwrap());
-    let now = Utc::now().timestamp() as u64;
-    let expiry_time = (datetime.timestamp() as u64).saturating_sub(now);
+    let datetime = naive_date
+        .to_zoned_datetime(TimeZone::UTC)
+        .map_err(|e| format!("Invalid date: {}", e))?
+        .timestamp();
+    let now = Timestamp::now().as_second().max(0) as u64;
+    let expiry_time = (datetime.as_second().max(0) as u64).saturating_sub(now);
 
     // Get all subkey fingerprints for updating
     let cert_info = parse_key_bytes(&cert_data, true)
