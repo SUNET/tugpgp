@@ -1,4 +1,4 @@
-use chrono::Utc;
+use jiff::{SignedDuration, Timestamp};
 use rand::distr::{Alphanumeric, SampleString};
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -90,7 +90,7 @@ pub async fn generate_key(
     };
 
     // Default expiry: 2 years from now
-    let expiry = Utc::now() + chrono::Duration::days(730);
+    let expiry = Timestamp::now() + SignedDuration::from_hours(730 * 24);
 
     let generated = create_key(
         &password,
@@ -115,7 +115,7 @@ pub async fn generate_key(
             key_type: key_type_to_string(&sk.key_type),
             fingerprint: format_fingerprint(&sk.fingerprint),
             expiry: sk.expiration_time
-                .map(|dt| dt.format("%Y-%m-%d").to_string())
+                .map(|dt| dt.strftime("%Y-%m-%d").to_string())
                 .unwrap_or_else(|| "Never".to_string()),
         })
         .collect();

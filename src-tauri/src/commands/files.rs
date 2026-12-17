@@ -66,7 +66,7 @@ pub fn parse_public_key(file_path: String) -> Result<ParsedKeyData, String> {
 
     // Format expiry date
     let expiry = cert_info.expiration_time
-        .map(|dt| dt.format("%Y-%m-%d").to_string())
+        .map(|dt| dt.strftime("%Y-%m-%d").to_string())
         .unwrap_or_else(|| "Never".to_string());
 
     // Build subkey info list
@@ -76,7 +76,7 @@ pub fn parse_public_key(file_path: String) -> Result<ParsedKeyData, String> {
             key_type: key_type_to_string(&sk.key_type),
             fingerprint: format_fingerprint(&sk.fingerprint),
             expiry: sk.expiration_time
-                .map(|dt| dt.format("%Y-%m-%d").to_string())
+                .map(|dt| dt.strftime("%Y-%m-%d").to_string())
                 .unwrap_or_else(|| "Never".to_string()),
         })
         .collect();
