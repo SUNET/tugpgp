@@ -25,5 +25,16 @@ onMounted(async () => {
 </script>
 
 <template>
-  <WaitSpinner message="Generating keys..." data-testid="generating-spinner" />
+  <div class="spinner-view">
+    <h1 class="sr-only" tabindex="-1">Generating Keys</h1>
+    <WaitSpinner message="Generating keys..." data-testid="generating-spinner" />
+  </div>
 </template>
+
+<style scoped>
+.spinner-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+</style>

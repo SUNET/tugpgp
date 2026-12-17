@@ -15,19 +15,38 @@ const props = defineProps({
   name: {
     type: String,
     default: () => `pin-${Math.random().toString(36).slice(2)}`
+  },
+  id: {
+    type: String,
+    default: undefined
+  },
+  ariaLabel: {
+    type: String,
+    default: undefined
+  },
+  ariaDescribedby: {
+    type: String,
+    default: undefined
+  },
+  ariaInvalid: {
+    type: Boolean,
+    default: false
   }
 })
 
 const emit = defineEmits(['update:modelValue'])
 
+const containerRef = ref(null)
 const isVisible = ref(false)
 
 function toggleVisibility() {
   isVisible.value = !isVisible.value
 }
 
-function onBlur() {
-  isVisible.value = false
+function onFocusOut(event) {
+  if (!containerRef.value?.contains(event.relatedTarget)) {
+    isVisible.value = false
+  }
 }
 
 function onInput(event) {
@@ -36,15 +55,18 @@ function onInput(event) {
 </script>
 
 <template>
-  <div class="pin-entry">
+  <div class="pin-entry" ref="containerRef" @focusout="onFocusOut">
     <input
+      :id="props.id"
       :type="isVisible ? 'text' : 'password'"
       :value="modelValue"
       :placeholder="placeholder"
       :name="props.name"
+      :aria-label="props.ariaLabel"
+      :aria-describedby="props.ariaDescribedby"
+      :aria-invalid="props.ariaInvalid ? 'true' : undefined"
       :data-testid="`pin-input-${props.name}`"
       @input="onInput"
-      @blur="onBlur"
       class="pin-input"
       autocomplete="off"
       data-form-type="other"
@@ -57,10 +79,11 @@ function onInput(event) {
       type="button"
       class="toggle-btn"
       @click="toggleVisibility"
-      tabindex="-1"
+      :aria-label="isVisible ? 'Hide PIN' : 'Show PIN'"
+      :aria-pressed="String(isVisible)"
       :data-testid="`pin-toggle-${props.name}`"
     >
-      <img :src="isVisible ? eyeVisible : eyeHidden" alt="Toggle visibility" />
+      <img :src="isVisible ? eyeVisible : eyeHidden" alt="" aria-hidden="true" />
     </button>
   </div>
 </template>
@@ -96,6 +119,12 @@ function onInput(event) {
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 4px;
+}
+
+.toggle-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .toggle-btn img {

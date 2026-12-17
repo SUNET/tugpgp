@@ -4,6 +4,10 @@ defineProps({
     type: String,
     required: true
   },
+  type: {
+    type: String,
+    default: 'button'
+  },
   variant: {
     type: String,
     default: 'primary',
@@ -20,10 +24,11 @@ defineEmits(['click'])
 
 <template>
   <button
+    :type="type"
     class="t-button"
     :class="[`t-button--${variant}`, { 't-button--disabled': disabled }]"
     :disabled="disabled"
-    @click="$emit('click')"
+    @click="$emit('click', $event)"
   >
     {{ text }}
   </button>
@@ -69,5 +74,10 @@ defineEmits(['click'])
 .t-button--disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.t-button:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
 }
 </style>

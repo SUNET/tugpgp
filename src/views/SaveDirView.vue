@@ -44,8 +44,9 @@ async function selectDirectory() {
 
 async function saveKey() {
   errorMessage.value = ''
+  const dirPath = selectedDir.value.trim()
 
-  if (!selectedDir.value) {
+  if (!dirPath) {
     errorMessage.value = 'Please select a directory first'
     return
   }
@@ -53,7 +54,7 @@ async function saveKey() {
   try {
     const content = isPublic.value ? store.keyData.publicKey : store.keyData.secretKey
     await invoke('save_key_to_file', {
-      dirPath: selectedDir.value,
+      dirPath,
       filename: filename.value,
       content: content
     })
@@ -61,7 +62,7 @@ async function saveKey() {
     // Also save SSH key if checked and available
     if (isPublic.value && saveSSH.value && hasSSHKey.value) {
       await invoke('save_key_to_file', {
-        dirPath: selectedDir.value,
+        dirPath,
         filename: sshFilename.value,
         content: store.keyData.sshPublicKey
       })
@@ -92,38 +93,42 @@ function goNext() {
 
 <template>
   <div class="save-dir-view" data-testid="save-dir-view">
-    <h1 data-testid="save-dir-heading">{{ title }}</h1>
+    <h1 tabindex="-1" data-testid="save-dir-heading">{{ title }}</h1>
 
     <div class="form-group">
-      <label>Directory</label>
+      <label for="save-dir-input">Directory</label>
       <div class="dir-selector">
         <input
+          id="save-dir-input"
           type="text"
-          :value="selectedDir"
-          readonly
-          placeholder="No directory selected"
+          v-model="selectedDir"
+          placeholder="Enter or browse for a directory"
           class="dir-input"
+          :aria-invalid="errorMessage ? 'true' : undefined"
+          :aria-describedby="errorMessage ? 'save-dir-error' : undefined"
           data-testid="input-save-dir"
         />
         <TButton text="Browse" @click="selectDirectory" data-testid="btn-browse-dir" />
       </div>
     </div>
 
-    <div v-if="selectedDir" class="file-preview" data-testid="save-file-preview">
-      <p>File will be saved as: <strong data-testid="save-filename">{{ filename }}</strong></p>
-      <div v-if="hasSSHKey" class="ssh-option">
-        <label class="checkbox-label">
-          <input type="checkbox" v-model="saveSSH" data-testid="checkbox-ssh" />
-          <span>Also save SSH public key as <strong>{{ sshFilename }}</strong></span>
-        </label>
+    <div aria-live="polite">
+      <div v-if="selectedDir.trim()" class="file-preview" data-testid="save-file-preview">
+        <p>File will be saved as: <strong data-testid="save-filename">{{ filename }}</strong></p>
+        <div v-if="hasSSHKey" class="ssh-option">
+          <label class="checkbox-label">
+            <input type="checkbox" v-model="saveSSH" data-testid="checkbox-ssh" />
+            <span>Also save SSH public key as <strong>{{ sshFilename }}</strong></span>
+          </label>
+        </div>
       </div>
     </div>
 
-    <p v-if="errorMessage" class="error-message" data-testid="save-dir-error">{{ errorMessage }}</p>
+    <p v-if="errorMessage" id="save-dir-error" role="alert" class="error-message" data-testid="save-dir-error">{{ errorMessage }}</p>
 
     <div class="actions">
       <TButton v-if="!isPublic" text="Skip" variant="orange" @click="skip" data-testid="btn-skip-save" />
-      <TButton text="Save" @click="saveKey" :disabled="!selectedDir" data-testid="btn-save-key" />
+      <TButton text="Save" @click="saveKey" :disabled="!selectedDir.trim()" data-testid="btn-save-key" />
     </div>
   </div>
 </template>
@@ -164,7 +169,7 @@ h1 {
   border: 2px solid #ddd;
   border-radius: var(--input-radius);
   font-size: var(--font-size-normal);
-  background-color: #f5f5f5;
+  background-color: white;
 }
 
 .file-preview {

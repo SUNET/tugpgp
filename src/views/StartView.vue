@@ -12,7 +12,7 @@ function goNext() {
 <template>
   <div class="start-view" data-testid="start-view">
     <div class="content">
-      <p class="welcome-text" data-testid="start-heading">Welcome to Tugpgp.</p>
+      <h1 class="welcome-text welcome-heading" tabindex="-1" data-testid="start-heading">Welcome to Tugpgp.</h1>
       <p class="welcome-text" data-testid="start-message">Click next to begin the process.</p>
     </div>
     <div class="actions">
@@ -42,6 +42,10 @@ function goNext() {
   color: var(--color-text);
   margin: 0;
   line-height: 1.6;
+}
+
+.welcome-heading {
+  font-weight: 400;
 }
 
 .actions {
