@@ -199,7 +199,17 @@ function selectDate(dateStr) {
   }
 }
 
+const canGoPrevMonth = computed(() => {
+  if (!minDateObj.value) return true
+  const curYear = currentMonth.value.getFullYear()
+  const curMonth = currentMonth.value.getMonth()
+  const minYear = minDateObj.value.getFullYear()
+  const minMonth = minDateObj.value.getMonth()
+  return curYear > minYear || (curYear === minYear && curMonth > minMonth)
+})
+
 function prevMonth() {
+  if (!canGoPrevMonth.value) return
   const newDate = new Date(currentMonth.value)
   newDate.setDate(1)
   newDate.setMonth(newDate.getMonth() - 1)
@@ -262,6 +272,7 @@ function handleDayKeydown(event, dateStr) {
       break
     case 'PageUp':
       event.preventDefault()
+      if (!canGoPrevMonth.value) break
       prevMonth()
       nextTick(() => {
         const target = activeTabDate.value
@@ -350,6 +361,7 @@ onUnmounted(() => {
           type="button"
           class="nav-btn"
           aria-label="Previous month"
+          :disabled="!canGoPrevMonth"
           @click="prevMonth"
           data-testid="datepicker-prev"
         >&lt;</button>
@@ -492,12 +504,17 @@ onUnmounted(() => {
   color: var(--color-text, #213547);
 }
 
-.nav-btn:hover {
+.nav-btn:hover:not(:disabled) {
   background-color: #f5f5f5;
 }
 
+.nav-btn:disabled {
+  color: #ccc;
+  cursor: not-allowed;
+}
+
 .nav-btn:focus-visible {
-  outline: 2px solid var(--color-primary, #3290FF);
+  outline: 2px solid var(--color-primary, #136FD9);
   outline-offset: 1px;
 }
 
@@ -548,13 +565,20 @@ onUnmounted(() => {
 }
 
 .day-cell:focus-visible {
-  outline: 2px solid var(--color-primary, #3290FF);
-  outline-offset: -2px;
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--color-primary, #136FD9);
+  outline-offset: 1px;
 }
 
 .day-cell.selected {
-  background-color: var(--color-primary, #2196f3);
+  background-color: var(--color-primary, #136FD9);
   color: white;
+}
+
+.day-cell.selected:focus-visible {
+  outline: 2px solid var(--color-text, #213547);
+  outline-offset: 2px;
 }
 
 .day-cell.disabled,

@@ -37,9 +37,8 @@ async function selectFile() {
 async function goNext() {
   errorMessage.value = ''
   invalidField.value = ''
-  const trimmedPath = keyPath.value.trim()
 
-  if (!trimmedPath) {
+  if (!keyPath.value.trim()) {
     errorMessage.value = 'Please select a public key file'
     invalidField.value = 'keyPath'
     return
@@ -55,9 +54,9 @@ async function goNext() {
 
   try {
     const parsedData = await invoke('parse_public_key', {
-      filePath: trimmedPath
+      filePath: keyPath.value
     })
-    store.setExpiryData(trimmedPath, newDate.value, parsedData)
+    store.setExpiryData(keyPath.value, newDate.value, parsedData)
     router.push('/expiry-pin')
   } catch (error) {
     errorMessage.value = `Error parsing key: ${error}`
