@@ -14,10 +14,10 @@ async function closeApp() {
 
 <template>
   <div class="error-view" data-testid="error-view">
-    <div class="error-content">
-      <img :src="errorIcon" alt="Error" class="error-icon" data-testid="error-icon" />
+    <div class="error-content" role="alert">
+      <img :src="errorIcon" alt="" aria-hidden="true" class="error-icon" data-testid="error-icon" />
       <div class="error-text">
-        <h1 data-testid="error-heading">An Error Occurred</h1>
+        <h1 tabindex="-1" data-testid="error-heading">An Error Occurred</h1>
         <p class="message" data-testid="error-message">{{ store.errorMessage || 'There was an unexpected error. Please try again.' }}</p>
       </div>
     </div>

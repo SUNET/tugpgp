@@ -18,87 +18,106 @@ const routes = [
   {
     path: '/',
     name: 'start',
-    component: StartView
+    component: StartView,
+    meta: { title: 'Tugpgp - Welcome' }
   },
   {
     path: '/user-details',
     name: 'user-details',
-    component: UserDetailsView
+    component: UserDetailsView,
+    meta: { title: 'Tugpgp - User Details' }
   },
   {
     path: '/generating',
     name: 'generating',
-    component: GeneratingView
+    component: GeneratingView,
+    meta: { title: 'Tugpgp - Generating Keys' }
   },
   {
     path: '/yubikey',
     name: 'yubikey',
-    component: YubikeyView
+    component: YubikeyView,
+    meta: { title: 'Tugpgp - Connect Yubikey' }
   },
   {
     path: '/uploading',
     name: 'uploading',
-    component: UploadingView
+    component: UploadingView,
+    meta: { title: 'Tugpgp - Uploading to Yubikey' }
   },
   {
     path: '/upload-success',
     name: 'upload-success',
-    component: UploadSuccessView
+    component: UploadSuccessView,
+    meta: { title: 'Tugpgp - Upload Successful' }
   },
   {
     path: '/save-public',
     name: 'save-public',
     component: SaveDirView,
-    props: { keyType: 'public' }
+    props: { keyType: 'public' },
+    meta: { title: 'Tugpgp - Save Public Key' }
   },
   {
     path: '/save-secret',
     name: 'save-secret',
     component: SaveDirView,
-    props: { keyType: 'secret' }
+    props: { keyType: 'secret' },
+    meta: { title: 'Tugpgp - Save Secret Key' }
   },
   {
     path: '/pins/user',
     name: 'pins-user',
     component: PinsView,
-    props: { pinType: 'user' }
+    props: { pinType: 'user' },
+    meta: { title: 'Tugpgp - Set User PIN' }
   },
   {
     path: '/pins/admin',
     name: 'pins-admin',
     component: PinsView,
-    props: { pinType: 'admin' }
+    props: { pinType: 'admin' },
+    meta: { title: 'Tugpgp - Set Admin PIN' }
   },
   {
     path: '/final',
     name: 'final',
-    component: FinalView
+    component: FinalView,
+    meta: { title: 'Tugpgp - Yubikey Ready' }
   },
   {
     path: '/error',
     name: 'error',
-    component: ErrorView
+    component: ErrorView,
+    meta: { title: 'Tugpgp - Error' }
   },
   {
     path: '/update-expiry',
     name: 'update-expiry',
-    component: UpdateExpiryView
+    component: UpdateExpiryView,
+    meta: { title: 'Tugpgp - Update Key Expiry' }
   },
   {
     path: '/expiry-pin',
     name: 'expiry-pin',
-    component: ExpiryPinView
+    component: ExpiryPinView,
+    meta: { title: 'Tugpgp - Confirm Expiry Update' }
   },
   {
     path: '/update-success',
     name: 'update-success',
-    component: UpdateSuccessView
+    component: UpdateSuccessView,
+    meta: { title: 'Tugpgp - Expiry Updated' }
   }
 ]
 
 const router = createRouter({
   history: createWebHistory(),
   routes
+})
+
+router.afterEach((to) => {
+  document.title = to.meta?.title || 'Tugpgp'
 })
 
 export default router

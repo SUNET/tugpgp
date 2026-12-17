@@ -16,9 +16,18 @@ function goToUpdateExpiry() {
       <div class="sidebar-content">
         <img :src="sunetLogo" alt="SUNET Logo" class="logo" data-testid="sidebar-logo" />
         <div class="sidebar-spacer"></div>
-        <button class="expiry-btn" @click="goToUpdateExpiry" title="Update Expiry" data-testid="sidebar-expiry-btn">
-          <img :src="calendarIcon" alt="Update Expiry" class="expiry-icon" />
-        </button>
+        <nav aria-label="Application navigation">
+          <button
+            type="button"
+            class="expiry-btn"
+            @click="goToUpdateExpiry"
+            title="Update Key Expiry"
+            aria-label="Update Key Expiry"
+            data-testid="sidebar-expiry-btn"
+          >
+            <img :src="calendarIcon" alt="" aria-hidden="true" class="expiry-icon" />
+          </button>
+        </nav>
       </div>
     </aside>
     <main class="main-content" data-testid="main-content">
@@ -81,6 +90,11 @@ function goToUpdateExpiry() {
 .expiry-btn:active {
   background-color: var(--color-orange-active);
   transform: scale(0.98);
+}
+
+.expiry-btn:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .expiry-icon {

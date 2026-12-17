@@ -13,6 +13,7 @@ const store = useAppStore()
 const keyPath = ref('')
 const newDate = ref('')
 const errorMessage = ref('')
+const invalidField = ref('')
 
 // Set minimum date to tomorrow
 const today = new Date()
@@ -35,14 +36,18 @@ async function selectFile() {
 
 async function goNext() {
   errorMessage.value = ''
+  invalidField.value = ''
+  const trimmedPath = keyPath.value.trim()
 
-  if (!keyPath.value) {
+  if (!trimmedPath) {
     errorMessage.value = 'Please select a public key file'
+    invalidField.value = 'keyPath'
     return
   }
 
   if (!newDate.value) {
     errorMessage.value = 'Please enter a new expiry date'
+    invalidField.value = 'newDate'
     return
   }
 
@@ -50,29 +55,32 @@ async function goNext() {
 
   try {
     const parsedData = await invoke('parse_public_key', {
-      filePath: keyPath.value
+      filePath: trimmedPath
     })
-    store.setExpiryData(keyPath.value, newDate.value, parsedData)
+    store.setExpiryData(trimmedPath, newDate.value, parsedData)
     router.push('/expiry-pin')
   } catch (error) {
     errorMessage.value = `Error parsing key: ${error}`
+    invalidField.value = 'keyPath'
   }
 }
 </script>
 
 <template>
   <div class="update-expiry-view" data-testid="update-expiry-view">
-    <h1 data-testid="update-expiry-heading">Update Key Expiry</h1>
+    <h1 tabindex="-1" data-testid="update-expiry-heading">Update Key Expiry</h1>
 
     <div class="form-group">
-      <label>Public Key File</label>
+      <label for="expiry-key-path">Public Key File</label>
       <div class="file-selector">
         <input
+          id="expiry-key-path"
           type="text"
-          :value="keyPath"
-          readonly
-          placeholder="No file selected"
+          v-model="keyPath"
+          placeholder="Enter or browse for a public key file"
           class="file-input"
+          :aria-invalid="invalidField === 'keyPath' ? 'true' : undefined"
+          :aria-describedby="invalidField === 'keyPath' && errorMessage ? 'update-expiry-error' : undefined"
           data-testid="input-key-path"
         />
         <TButton text="Browse" @click="selectFile" data-testid="btn-browse-key" />
@@ -80,12 +88,19 @@ async function goNext() {
     </div>
 
     <div class="form-group">
-      <label>New Expiry Date</label>
-      <DatePicker v-model="newDate" :min-date="minDate" data-testid="datepicker-expiry" />
-      <span class="hint">Select the new expiry date</span>
+      <label id="expiry-date-label" for="expiry-date-input">New Expiry Date</label>
+      <DatePicker
+        id="expiry-date-input"
+        v-model="newDate"
+        :min-date="minDate"
+        aria-labelledby="expiry-date-label"
+        aria-describedby="expiry-date-hint"
+        data-testid="datepicker-expiry"
+      />
+      <span id="expiry-date-hint" class="hint">Select the new expiry date</span>
     </div>
 
-    <p v-if="errorMessage" class="error-message" data-testid="update-expiry-error">{{ errorMessage }}</p>
+    <p v-if="errorMessage" id="update-expiry-error" role="alert" class="error-message" data-testid="update-expiry-error">{{ errorMessage }}</p>
 
     <div class="actions">
       <TButton text="Next" @click="goNext" data-testid="btn-expiry-next" />
@@ -129,7 +144,7 @@ h1 {
   border: 2px solid #ddd;
   border-radius: var(--input-radius);
   font-size: var(--font-size-normal);
-  background-color: #f5f5f5;
+  background-color: white;
 }
 
 .hint {

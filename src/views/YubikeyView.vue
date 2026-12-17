@@ -40,7 +40,7 @@ async function handleClick() {
 
 <template>
   <div class="yubikey-view" data-testid="yubikey-view">
-    <h1 data-testid="yubikey-heading">Connect Yubikey</h1>
+    <h1 tabindex="-1" data-testid="yubikey-heading">Connect Yubikey</h1>
 
     <div class="yubikey-image">
       <img :src="yubikeyImg" alt="Yubikey" data-testid="yubikey-image" />
@@ -50,18 +50,23 @@ async function handleClick() {
       Please connect your Yubikey, and click next.
     </p>
 
-    <div v-if="showWarning" class="warning-box" data-testid="yubikey-warning">
-      <img :src="warningIcon" alt="Warning" class="warning-icon" />
+    <div v-if="showWarning" role="alert" class="warning-box" data-testid="yubikey-warning">
+      <img :src="warningIcon" alt="" aria-hidden="true" class="warning-icon" />
       <div class="warning-text">
         <strong>Warning:</strong> This will overwrite any existing keys on your Yubikey.
         Click again to confirm.
       </div>
     </div>
 
-    <p v-if="errorMessage" class="error-message" data-testid="yubikey-error">{{ errorMessage }}</p>
+    <p v-if="errorMessage" role="alert" class="error-message" data-testid="yubikey-error">{{ errorMessage }}</p>
 
     <div class="actions">
-      <TButton :text="showWarning ? 'Confirm' : 'Next'" @click="handleClick" data-testid="btn-yubikey-next" />
+      <TButton
+        :text="showWarning ? 'Confirm' : 'Next'"
+        :aria-label="showWarning ? 'Confirm overwrite and upload to Yubikey' : undefined"
+        @click="handleClick"
+        data-testid="btn-yubikey-next"
+      />
     </div>
   </div>
 </template>

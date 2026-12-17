@@ -18,9 +18,12 @@ function goNext() {
 
 <template>
   <div class="upload-success-view" data-testid="upload-success-view">
-    <div class="success-content">
-      <img :src="successIcon" alt="Success" class="success-icon" data-testid="upload-success-icon" />
-      <p class="message" data-testid="upload-success-message">Upload successful. Click next to continue.</p>
+    <div class="success-content" role="status" aria-live="polite">
+      <img :src="successIcon" alt="" aria-hidden="true" class="success-icon" data-testid="upload-success-icon" />
+      <div class="success-text">
+        <h1 tabindex="-1" data-testid="upload-success-heading">Upload Successful</h1>
+        <p class="message" data-testid="upload-success-message">Upload successful. Click next to continue.</p>
+      </div>
     </div>
 
     <div class="actions">
@@ -47,6 +50,12 @@ function goNext() {
 .success-icon {
   width: 64px;
   height: 64px;
+  flex-shrink: 0;
+}
+
+.success-text h1 {
+  font-size: var(--font-size-large);
+  margin-bottom: 8px;
 }
 
 .message {

@@ -20,5 +20,16 @@ onMounted(async () => {
 </script>
 
 <template>
-  <WaitSpinner message="Uploading to Yubikey..." data-testid="uploading-spinner" />
+  <div class="spinner-view">
+    <h1 class="sr-only" tabindex="-1">Uploading to Yubikey</h1>
+    <WaitSpinner message="Uploading to Yubikey..." data-testid="uploading-spinner" />
+  </div>
 </template>
+
+<style scoped>
+.spinner-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+</style>

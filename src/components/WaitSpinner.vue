@@ -10,8 +10,8 @@ defineProps({
 </script>
 
 <template>
-  <div class="wait-spinner" data-testid="wait-spinner">
-    <img :src="hourglassIcon" alt="Loading" class="hourglass" />
+  <div class="wait-spinner" role="status" aria-live="polite" aria-busy="true" data-testid="wait-spinner">
+    <img :src="hourglassIcon" alt="" aria-hidden="true" class="hourglass" />
     <p class="message" data-testid="wait-message">{{ message }}</p>
   </div>
 </template>

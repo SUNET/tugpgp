@@ -97,7 +97,12 @@ pub fn save_key_to_file(
     filename: String,
     content: String,
 ) -> Result<String, String> {
-    let full_path = Path::new(&dir_path).join(&filename);
+    let dir = Path::new(&dir_path);
+    if dir_path.trim().is_empty() || !dir.is_dir() {
+        return Err(format!("Directory does not exist: {}", dir_path));
+    }
+
+    let full_path = dir.join(&filename);
     let full_path_str = full_path.to_string_lossy().to_string();
 
     println!("Saving key to: {}", full_path_str);

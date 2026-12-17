@@ -63,31 +63,53 @@ async function setPin() {
 
 <template>
   <div class="pins-view" :data-testid="`pins-${pinType}-view`">
-    <h1 :data-testid="`pins-${pinType}-heading`">{{ title }}</h1>
+    <h1 tabindex="-1" :data-testid="`pins-${pinType}-heading`">{{ title }}</h1>
 
     <div class="form-group">
-      <label>{{ isUserPin ? 'User PIN' : 'Admin PIN' }}</label>
+      <label :for="`${pinType}-pin-input`">{{ isUserPin ? 'User PIN' : 'Admin PIN' }}</label>
       <div class="input-with-indicator">
-        <PinEntry v-model="pin" :placeholder="`Enter ${pinType} PIN`" :name="`${pinType}-pin-entry`" />
+        <PinEntry
+          :id="`${pinType}-pin-input`"
+          v-model="pin"
+          :placeholder="`Enter ${pinType} PIN`"
+          :name="`${pinType}-pin-entry`"
+          :aria-describedby="`${pinType}-pin-hint`"
+          :aria-invalid="Boolean(errorMessage && !pinLengthOk)"
+        />
         <span v-if="pinLengthOk" class="check-indicator" :data-testid="`pin-check-length-${pinType}`">
-          <img :src="checkIcon" alt="OK" />
+          <img :src="checkIcon" alt="" aria-hidden="true" />
         </span>
       </div>
-      <span class="hint">{{ hint }}</span>
+      <span :id="`${pinType}-pin-hint`" class="hint">{{ hint }}</span>
+      <span class="sr-only" aria-live="polite">{{ pinLengthOk ? 'PIN length requirement met' : '' }}</span>
     </div>
 
     <div class="form-group">
-      <label>Repeat PIN</label>
+      <label :for="`${pinType}-pin-repeat-input`">Repeat PIN</label>
       <div class="input-with-indicator">
-        <PinEntry v-model="repeatPin" placeholder="Repeat PIN" :name="`${pinType}-pin-repeat`" />
+        <PinEntry
+          :id="`${pinType}-pin-repeat-input`"
+          v-model="repeatPin"
+          placeholder="Repeat PIN"
+          :name="`${pinType}-pin-repeat`"
+          :aria-describedby="repeatPin.length > 0 && !pinsMatch ? `${pinType}-pin-mismatch` : undefined"
+          :aria-invalid="repeatPin.length > 0 && !pinsMatch"
+        />
         <span v-if="pinsMatch" class="check-indicator match" :data-testid="`pin-check-match-${pinType}`">
-          <img :src="checkIcon" alt="Match" />
+          <img :src="checkIcon" alt="" aria-hidden="true" />
         </span>
       </div>
-      <span v-if="repeatPin.length > 0 && !pinsMatch" class="mismatch-hint" :data-testid="`pin-mismatch-${pinType}`">PINs do not match</span>
+      <span
+        v-if="repeatPin.length > 0 && !pinsMatch"
+        :id="`${pinType}-pin-mismatch`"
+        role="alert"
+        class="mismatch-hint"
+        :data-testid="`pin-mismatch-${pinType}`"
+      >PINs do not match</span>
+      <span class="sr-only" aria-live="polite">{{ pinsMatch ? 'PINs match' : '' }}</span>
     </div>
 
-    <p v-if="errorMessage" class="error-message" :data-testid="`pins-${pinType}-error`">{{ errorMessage }}</p>
+    <p v-if="errorMessage" role="alert" class="error-message" :data-testid="`pins-${pinType}-error`">{{ errorMessage }}</p>
 
     <div class="actions">
       <TButton text="Next" @click="setPin" :disabled="!canSubmit" :data-testid="`btn-pins-${pinType}-next`" />

@@ -11,12 +11,15 @@ const fullName = ref('')
 const emailsText = ref('')
 const keyType = ref('rsa4k')
 const errorMessage = ref('')
+const invalidField = ref('')
 
 function goNext() {
   errorMessage.value = ''
+  invalidField.value = ''
 
   if (!fullName.value.trim()) {
     errorMessage.value = 'Please enter your full name'
+    invalidField.value = 'fullName'
     return
   }
 
@@ -27,6 +30,7 @@ function goNext() {
 
   if (emails.length === 0) {
     errorMessage.value = 'Please enter at least one email address'
+    invalidField.value = 'emails'
     return
   }
 
@@ -37,7 +41,7 @@ function goNext() {
 
 <template>
   <div class="user-details-view" data-testid="user-details-view">
-    <h1 data-testid="user-details-heading">User Details</h1>
+    <h1 tabindex="-1" data-testid="user-details-heading">User Details</h1>
 
     <div class="form-group">
       <label for="fullName">Full Name</label>
@@ -47,7 +51,8 @@ function goNext() {
         type="text"
         placeholder="Enter your full name"
         class="text-input"
-        autofocus
+        :aria-invalid="invalidField === 'fullName' ? 'true' : undefined"
+        :aria-describedby="invalidField === 'fullName' ? 'user-details-error' : undefined"
         data-testid="input-fullname"
       />
     </div>
@@ -60,9 +65,11 @@ function goNext() {
         placeholder="Enter email addresses (one per line)"
         class="textarea-input"
         rows="3"
+        :aria-invalid="invalidField === 'emails' ? 'true' : undefined"
+        :aria-describedby="invalidField === 'emails' ? 'emails-hint user-details-error' : 'emails-hint'"
         data-testid="input-emails"
       ></textarea>
-      <span class="hint">Enter one email address per line</span>
+      <span id="emails-hint" class="hint">Enter one email address per line</span>
     </div>
 
     <div class="form-group">
@@ -98,7 +105,7 @@ function goNext() {
       </div>
     </div>
 
-    <p v-if="errorMessage" class="error-message" data-testid="user-details-error">{{ errorMessage }}</p>
+    <p v-if="errorMessage" id="user-details-error" role="alert" class="error-message" data-testid="user-details-error">{{ errorMessage }}</p>
 
     <div class="actions">
       <TButton text="Next" @click="goNext" data-testid="btn-user-details-next" />
