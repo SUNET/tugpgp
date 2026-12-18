@@ -5,6 +5,36 @@
 default:
     @just --list
 
+# Fetch attested Windows x64 + arm64 artifacts, sign them, and build NSIS installers on Fedora.
+# Usage: just windows-release v0.4.2 123456789 [all|x64|arm64]
+windows-release tag run_id arch="all":
+    python3 -B packaging/windows/release.py build {{quote(tag)}} --run-id {{quote(run_id)}} --arch {{quote(arch)}}
+
+# Sign manually downloaded Windows artifact ZIP(s) and build NSIS installers on Fedora.
+# Usage: just windows-installer /path/to/downloaded-zips [all|x64|arm64]
+windows-installer input_dir arch="all":
+    python3 -B packaging/windows/release.py build-local {{quote(input_dir)}} --arch {{quote(arch)}}
+
+# Build unsigned Windows NSIS test installer(s) locally on Fedora without a signing token.
+# Usage: just windows-installer-unsigned /path/to/downloaded-zips [all|x64|arm64]
+windows-installer-unsigned input_dir arch="all":
+    python3 -B packaging/windows/release.py build-local {{quote(input_dir)}} --arch {{quote(arch)}} --skip-sign
+
+# Sign one or more Windows PE files (.exe) on Fedora with the HARICA token.
+# Usage: just windows-sign path/to/tugpgp.exe
+windows-sign +files:
+    python3 -B packaging/windows/sign.py {{files}}
+
+# Verify Windows checksums, code signatures, and timestamps locally.
+# Usage: just windows-verify v0.4.2 [all|x64|arm64]
+windows-verify tag arch="all":
+    python3 -B packaging/windows/release.py verify {{quote(tag)}} --arch {{quote(arch)}}
+
+# Attach verified Windows installers, ZIPs, and SHA256SUMS to the GitHub release.
+# Usage: just windows-upload v0.4.2 [all|x64|arm64]
+windows-upload tag arch="all":
+    python3 -B packaging/windows/release.py upload {{quote(tag)}} --arch {{quote(arch)}}
+
 # Run development server
 dev:
     pnpm tauri dev
@@ -84,6 +114,7 @@ icons:
     convert -background transparent "$SVG" -resize 128x128 "PNG32:$ICONS/128x128.png"
     convert -background transparent "$SVG" -resize 256x256 "PNG32:$ICONS/128x128@2x.png"
     convert -background transparent "$SVG" -resize 512x512 "PNG32:$ICONS/icon.png"
+    convert "$ICONS/icon.png" -define icon:auto-resize=256,128,48,32,16 "$ICONS/icon.ico"
     echo "Icons generated in $ICONS/"
 
 # Convert semver prerelease to RPM-compatible version
@@ -438,6 +469,12 @@ list-targets:
     @echo ""
     @echo "Arch Linux:"
     @echo "  just build-arch"
+    @echo ""
+    @echo "Windows targets (from Fedora x86_64):"
+    @echo "  just windows-release <tag> <run_id>  (fetch attested x64 + arm64, sign, build NSIS)"
+    @echo "  just windows-installer <input_dir>   (sign downloaded ZIPs + build NSIS)"
+    @echo "  just windows-verify <tag>"
+    @echo "  just windows-upload <tag>"
     @echo ""
     @echo "macOS targets:"
     @echo "  just build-dmg           (unsigned)"
