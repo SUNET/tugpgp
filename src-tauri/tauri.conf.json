@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Tugpgp",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "identifier": "in.kushaldas.tugpgp",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -32,14 +32,15 @@
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
-      "icons/icon.png"
+      "icons/icon.png",
+      "icons/icon.ico"
     ],
     "linux": {
       "rpm": {
-        "depends": ["webkit2gtk4.1", "gtk3", "openssl-libs"]
+        "depends": ["webkit2gtk4.1", "gtk3", "openssl-libs", "pcsc-lite"]
       },
       "deb": {
-        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0", "libssl3"]
+        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0", "libssl3", "libpcsclite1"]
       }
     }
   }

@@ -1,6 +1,6 @@
 # RPM build environment for Tauri app
-# Usage: docker build --build-arg BASE_IMAGE=fedora:43 -f Dockerfile.rpm -t tugpgp-rpm .
-ARG BASE_IMAGE=fedora:43
+# Usage: docker build --build-arg BASE_IMAGE=fedora:45 -f Dockerfile.rpm -t tugpgp-rpm .
+ARG BASE_IMAGE=fedora:45
 FROM ${BASE_IMAGE}
 
 # Package version (can be overridden for proper RPM versioning)
@@ -37,7 +37,7 @@ RUN dnf install -y \
     && dnf clean all
 
 # Install pnpm
-RUN npm install -g pnpm
+RUN npm install -g pnpm@10
 
 # Set CI environment for non-interactive builds
 ENV CI=true

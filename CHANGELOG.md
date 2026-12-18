@@ -1,3 +1,16 @@
+## [0.5.0]
+
+### Added
+
+- Native accessibility support across all views (#51).
+- GitHub Actions CI workflows for Linux packages (Fedora 45/44, AlmaLinux 10, Debian 13/sid, Ubuntu 25.10/26.04) and Windows x86_64/aarch64 builds.
+- Fedora x86_64 signing and NSIS installer build scripts for Windows x64 and arm64 releases.
+- Updated `wecanencrypt` (0.18.0), Tauri, and frontend dependencies (#50).
+
+### Fixed
+
+- DatePicker focus/bounds and key path handling.
+
 ## [0.1.3] - 2025-01-09
 
 ### Added
