@@ -1,6 +1,6 @@
 [package]
 name = "tugpgp"
-version = "0.4.2"
+version = "0.5.0"
 description = "OpenPGP Key Generation and Yubikey Upload Tool"
 authors = ["Kushal Das"]
 edition = "2021"
