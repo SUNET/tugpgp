@@ -185,9 +185,21 @@ def package_arch(work, version, arch, *, skip_sign=False):
     return setup, portable
 
 
+def output_arches(output, version):
+    # Include incomplete pairs so verification catches a missing installer or ZIP.
+    return [
+        arch for arch in ARCHES
+        if any((output / name).is_file() for name in names(version, arch))
+    ]
+
+
 def check(output, version, arches):
-    if (output / "SHA256SUMS").read_text() != manifest(output, version, arches):
+    manifest_arches = output_arches(output, version)
+    if (output / "SHA256SUMS").read_text() != manifest(output, version, manifest_arches):
         raise SystemExit("Release checksums have changed")
+    for arch in arches:
+        if arch not in manifest_arches:
+            raise SystemExit(f"No Windows release files for {arch} found in {output}")
     for arch in arches:
         setup, portable = names(version, arch)
         verify(output / setup)
@@ -274,18 +286,14 @@ def main():
             (staged / "SHA256SUMS").write_text(manifest(staged, version, arches))
             output.mkdir(parents=True)
             for name in (*all_names(version, arches), "SHA256SUMS"):
-                (staged / name).rename(output / name)
+                shutil.move(staged / name, output / name)
         print(f"Windows files ready in {output}")
         return
 
     if args.action == "verify" and args.target == "local":
         output = parent / f"local-{version}"
         if args.arch == "all":
-            # Include incomplete pairs so verification catches a missing installer or ZIP.
-            arches = [
-                arch for arch in ARCHES
-                if any((output / name).is_file() for name in names(version, arch))
-            ]
+            arches = output_arches(output, version)
             if not arches:
                 parser.error(f"No Windows release files found in {output}")
         check(output, version, arches)

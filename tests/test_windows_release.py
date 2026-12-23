@@ -1,5 +1,6 @@
 """Offline tests for the Windows release boundaries. No token or network needed."""
 
+import errno
 import io
 import os
 from pathlib import Path
@@ -79,20 +80,25 @@ class WindowsRelease(unittest.TestCase):
                 self.check_local_build(arches, verify)
         api.assert_not_called()
 
-    def check_local_build(self, arches, verify):
+    def make_local_build(self, arches):
         version = release.project_version()
         root = self.work / "-".join(arches)
         output = root / "src-tauri" / "target" / "windows-release" / f"local-{version}"
         output.mkdir(parents=True)
-        expected = []
         for arch in arches:
             setup, portable = release.names(version, arch)
-            expected.extend([setup, "tugpgp.exe"])
             (output / setup).write_bytes(b"test installer")
             with ZipFile(output / portable, "w") as archive:
                 for name in release.FILES:
                     archive.writestr(name, "test payload")
         (output / "SHA256SUMS").write_text(release.manifest(output, version, arches))
+        return root, version, output
+
+    def check_local_build(self, arches, verify):
+        root, version, output = self.make_local_build(arches)
+        expected = []
+        for arch in arches:
+            expected.extend([release.names(version, arch)[0], "tugpgp.exe"])
         with (
             patch.object(release, "ROOT", root),
             patch.object(release, "project_version", return_value=version),
@@ -103,6 +109,61 @@ class WindowsRelease(unittest.TestCase):
             (output / expected[0]).write_bytes(b"changed")
             with self.assertRaisesRegex(SystemExit, "checksums have changed"):
                 release.main()
+
+    @patch("release.verify")
+    def test_verify_one_arch_checks_entire_manifest(self, verify):
+        root, version, output = self.make_local_build(["x64", "arm64"])
+        with (
+            patch.object(release, "ROOT", root),
+            patch.object(release, "project_version", return_value=version),
+            patch.object(sys, "argv", ["release.py", "verify", "local", "--arch", "x64"]),
+        ):
+            release.main()
+            self.assertEqual(
+                [call.args[0].name for call in verify.call_args_list],
+                [release.names(version, "x64")[0], "tugpgp.exe"],
+            )
+            verify.reset_mock()
+            (output / release.names(version, "arm64")[0]).write_bytes(b"changed")
+            with self.assertRaisesRegex(SystemExit, "checksums have changed"):
+                release.main()
+            verify.assert_not_called()
+
+    @patch("release.verify")
+    def test_verify_rejects_missing_requested_arch(self, verify):
+        _, version, output = self.make_local_build(["x64"])
+        with self.assertRaisesRegex(SystemExit, "No Windows release files for arm64"):
+            release.check(output, version, ["arm64"])
+        verify.assert_not_called()
+
+    def test_local_export_across_filesystems(self):
+        version = release.project_version()
+        output = self.work / "export"
+        with ZipFile(self.work / f"{release.artifact_name('x64')}.zip", "w") as archive:
+            for name in release.FILES:
+                archive.writestr(name, "test payload")
+
+        def build_installer(args, *, cwd, check):
+            (cwd / release.names(version, "x64")[0]).write_bytes(b"test installer")
+
+        rename = os.rename
+
+        def cross_device_rename(src, dst):
+            if Path(dst).parent == output:
+                raise OSError(errno.EXDEV, "Invalid cross-device link")
+            return rename(src, dst)
+
+        with (
+            patch.object(release, "ROOT", self.work),
+            patch.object(release, "project_version", return_value=version),
+            patch.object(sys, "argv", [
+                "release.py", "build-local", str(self.work), "--skip-sign", "--output", str(output),
+            ]),
+            patch("release.subprocess.run", side_effect=build_installer),
+            patch("os.rename", side_effect=cross_device_rename),
+        ):
+            release.main()
+        self.assertEqual((output / "SHA256SUMS").read_text(), release.manifest(output, version, ["x64"]))
 
     def test_verify_local_without_release_files(self):
         with (

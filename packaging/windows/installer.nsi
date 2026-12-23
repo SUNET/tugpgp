@@ -11,6 +11,7 @@ SetCompressor /SOLID lzma
 !include "MUI2.nsh"
 !include "Sections.nsh"
 !include "WordFunc.nsh"
+!include "x64.nsh"
 
 !ifndef ARCH
   !define ARCH "x64"
@@ -116,6 +117,12 @@ SectionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Function .onInit
+  !if "${ARCH}" == "arm64"
+    ${IfNot} ${IsNativeARM64}
+      !insertmacro Fail "This installer requires Windows on ARM64. Use the x64 installer on x64 Windows."
+    ${EndIf}
+  !endif
+
   StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Tugpgp"
 
   ; Check for Microsoft Edge WebView2 Runtime (system-wide or per-user).
