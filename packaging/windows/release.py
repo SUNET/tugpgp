@@ -279,7 +279,16 @@ def main():
         return
 
     if args.action == "verify" and args.target == "local":
-        check(parent / f"local-{version}", version, arches)
+        output = parent / f"local-{version}"
+        if args.arch == "all":
+            # Include incomplete pairs so verification catches a missing installer or ZIP.
+            arches = [
+                arch for arch in ARCHES
+                if any((output / name).is_file() for name in names(version, arch))
+            ]
+            if not arches:
+                parser.error(f"No Windows release files found in {output}")
+        check(output, version, arches)
         return
 
     tag = args.target

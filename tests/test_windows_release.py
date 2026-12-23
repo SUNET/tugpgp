@@ -73,20 +73,28 @@ class WindowsRelease(unittest.TestCase):
     @patch("release.api", side_effect=AssertionError("Local verification must be offline"))
     @patch("release.verify")
     def test_verify_local_download_build(self, verify, api):
+        for arches in (["x64"], ["arm64"], ["x64", "arm64"]):
+            with self.subTest(arches=arches):
+                verify.reset_mock()
+                self.check_local_build(arches, verify)
+        api.assert_not_called()
+
+    def check_local_build(self, arches, verify):
         version = release.project_version()
-        output = self.work / "src-tauri" / "target" / "windows-release" / f"local-{version}"
+        root = self.work / "-".join(arches)
+        output = root / "src-tauri" / "target" / "windows-release" / f"local-{version}"
         output.mkdir(parents=True)
         expected = []
-        for arch in release.ARCHES:
+        for arch in arches:
             setup, portable = release.names(version, arch)
             expected.extend([setup, "tugpgp.exe"])
             (output / setup).write_bytes(b"test installer")
             with ZipFile(output / portable, "w") as archive:
                 for name in release.FILES:
                     archive.writestr(name, "test payload")
-        (output / "SHA256SUMS").write_text(release.manifest(output, version, release.ARCHES))
+        (output / "SHA256SUMS").write_text(release.manifest(output, version, arches))
         with (
-            patch.object(release, "ROOT", self.work),
+            patch.object(release, "ROOT", root),
             patch.object(release, "project_version", return_value=version),
             patch.object(sys, "argv", ["release.py", "verify", "local"]),
         ):
@@ -95,7 +103,17 @@ class WindowsRelease(unittest.TestCase):
             (output / expected[0]).write_bytes(b"changed")
             with self.assertRaisesRegex(SystemExit, "checksums have changed"):
                 release.main()
-        api.assert_not_called()
+
+    def test_verify_local_without_release_files(self):
+        with (
+            patch.object(release, "ROOT", self.work),
+            patch.object(release, "project_version", return_value="1.0.0"),
+            patch.object(sys, "argv", ["release.py", "verify", "local", "--arch", "all"]),
+            patch.object(sys, "stderr", new_callable=io.StringIO) as stderr,
+            self.assertRaises(SystemExit),
+        ):
+            release.main()
+        self.assertIn("No Windows release files found", stderr.getvalue())
 
     @patch("release.api")
     def test_wrong_commit_cannot_reach_download(self, api):
