@@ -58,7 +58,7 @@ package() {
     install -Dm755 "${BINARY}" "\${pkgdir}/usr/bin/tugpgp"
 }
 PKGEOF
-    chown builder:builder PKGBUILD
+RUN chown builder:builder PKGBUILD
 
 USER builder
 RUN makepkg --skipchecksums --nodeps -f

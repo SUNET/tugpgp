@@ -1,37 +1,45 @@
 # Tugpgp - OpenPGP Key Generation and Yubikey Upload Tool
 # Run `just --list` to see available targets
 
+set dotenv-path := ".envrc"
+
+# Use the shared Fedora signing tools only for Windows recipes.
+windows_env := if env("WINDOWS_SIGNING_DIR", "") == "" { "" } else {
+    'PATH="$WINDOWS_SIGNING_DIR/bin:$PATH" LD_LIBRARY_PATH="$WINDOWS_SIGNING_DIR/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"'
+}
+
 # Default target
 default:
     @just --list
 
-# Fetch attested Windows x64 + arm64 artifacts, sign them, and build NSIS installers on Fedora.
-# Usage: just windows-release v0.4.2 123456789 [all|x64|arm64]
+# Legacy direct downloads from standalone Windows workflow runs.
+[private]
 windows-release tag run_id arch="all":
-    python3 -B packaging/windows/release.py build {{quote(tag)}} --run-id {{quote(run_id)}} --arch {{quote(arch)}}
+    {{windows_env}} python3 -B packaging/windows/release.py build {{quote(tag)}} --run-id {{quote(run_id)}} --arch {{quote(arch)}}
 
 # Sign manually downloaded Windows artifact ZIP(s) and build NSIS installers on Fedora.
 # Usage: just windows-installer /path/to/downloaded-zips [all|x64|arm64]
 windows-installer input_dir arch="all":
-    python3 -B packaging/windows/release.py build-local {{quote(input_dir)}} --arch {{quote(arch)}}
+    {{windows_env}} python3 -B packaging/windows/release.py build-local {{quote(input_dir)}} --arch {{quote(arch)}}
 
 # Build unsigned Windows NSIS test installer(s) locally on Fedora without a signing token.
 # Usage: just windows-installer-unsigned /path/to/downloaded-zips [all|x64|arm64]
 windows-installer-unsigned input_dir arch="all":
-    python3 -B packaging/windows/release.py build-local {{quote(input_dir)}} --arch {{quote(arch)}} --skip-sign
+    {{windows_env}} python3 -B packaging/windows/release.py build-local {{quote(input_dir)}} --arch {{quote(arch)}} --skip-sign
 
 # Sign one or more Windows PE files (.exe) on Fedora with the HARICA token.
 # Usage: just windows-sign path/to/tugpgp.exe
+[positional-arguments]
 windows-sign +files:
-    python3 -B packaging/windows/sign.py {{files}}
+    {{windows_env}} python3 -B packaging/windows/sign.py "$@"
 
 # Verify Windows checksums, code signatures, and timestamps locally.
-# Usage: just windows-verify v0.4.2 [all|x64|arm64]
-windows-verify tag arch="all":
-    python3 -B packaging/windows/release.py verify {{quote(tag)}} --arch {{quote(arch)}}
+# Usage: just windows-verify [local|tag] [all|x64|arm64]
+windows-verify tag="local" arch="all":
+    {{windows_env}} python3 -B packaging/windows/release.py verify {{quote(tag)}} --arch {{quote(arch)}}
 
-# Attach verified Windows installers, ZIPs, and SHA256SUMS to the GitHub release.
-# Usage: just windows-upload v0.4.2 [all|x64|arm64]
+# Legacy API upload for the tag-specific output directory.
+[private]
 windows-upload tag arch="all":
     python3 -B packaging/windows/release.py upload {{quote(tag)}} --arch {{quote(arch)}}
 
@@ -471,10 +479,9 @@ list-targets:
     @echo "  just build-arch"
     @echo ""
     @echo "Windows targets (from Fedora x86_64):"
-    @echo "  just windows-release <tag> <run_id>  (fetch attested x64 + arm64, sign, build NSIS)"
     @echo "  just windows-installer <input_dir>   (sign downloaded ZIPs + build NSIS)"
-    @echo "  just windows-verify <tag>"
-    @echo "  just windows-upload <tag>"
+    @echo "  just windows-verify                  (verify the signed local build)"
+    @echo "  Attach the tested installers in the GitHub Releases web interface."
     @echo ""
     @echo "macOS targets:"
     @echo "  just build-dmg           (unsigned)"

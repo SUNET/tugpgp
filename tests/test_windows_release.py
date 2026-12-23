@@ -70,6 +70,33 @@ class WindowsRelease(unittest.TestCase):
         for name in release.FILES:
             self.assertEqual((out_dir / name).read_text(), f"direct-{name}")
 
+    @patch("release.api", side_effect=AssertionError("Local verification must be offline"))
+    @patch("release.verify")
+    def test_verify_local_download_build(self, verify, api):
+        version = release.project_version()
+        output = self.work / "src-tauri" / "target" / "windows-release" / f"local-{version}"
+        output.mkdir(parents=True)
+        expected = []
+        for arch in release.ARCHES:
+            setup, portable = release.names(version, arch)
+            expected.extend([setup, "tugpgp.exe"])
+            (output / setup).write_bytes(b"test installer")
+            with ZipFile(output / portable, "w") as archive:
+                for name in release.FILES:
+                    archive.writestr(name, "test payload")
+        (output / "SHA256SUMS").write_text(release.manifest(output, version, release.ARCHES))
+        with (
+            patch.object(release, "ROOT", self.work),
+            patch.object(release, "project_version", return_value=version),
+            patch.object(sys, "argv", ["release.py", "verify", "local"]),
+        ):
+            release.main()
+            self.assertEqual([call.args[0].name for call in verify.call_args_list], expected)
+            (output / expected[0]).write_bytes(b"changed")
+            with self.assertRaisesRegex(SystemExit, "checksums have changed"):
+                release.main()
+        api.assert_not_called()
+
     @patch("release.api")
     def test_wrong_commit_cannot_reach_download(self, api):
         api.return_value = {"conclusion": "success", "head_sha": "other"}
