@@ -1,15 +1,8 @@
 name: Build Windows executables
 
-# Manual runs (Actions tab → "Run workflow") or a version tag push.
-# Unsigned ZIPs are signing inputs only and are never published to GitHub
-# Releases directly. Download, sign, and package installers on Fedora with
-# `just windows-release` (see docs/windows-release.md).
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - 'v*'
-      - '[0-9]*'
+  workflow_call:
 
 permissions:
   contents: read
